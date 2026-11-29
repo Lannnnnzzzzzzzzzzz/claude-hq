@@ -721,6 +721,7 @@ if __name__ == "__main__":
         selfcheck()
         sys.exit(0)
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 4747
+    host = sys.argv[sys.argv.index("--host") + 1] if "--host" in sys.argv else "127.0.0.1"
     if "--demo" in sys.argv:
         demo_setup()
         threading.Thread(target=demo_loop, daemon=True).start()
@@ -732,5 +733,5 @@ if __name__ == "__main__":
             import bridge
             bridge.start(STATE)
             print("Bridge: Claude Code sessions -> state/sessions.json every 20 s")
-    print(f"HQ dashboard: http://localhost:{port}  (Ctrl+C to stop)")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    print(f"HQ dashboard: http://{host}:{port}  (Ctrl+C to stop)")
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
