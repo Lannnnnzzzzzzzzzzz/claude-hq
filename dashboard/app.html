@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muse HQ</title>
+<style>
+:root{
+  --bg:#F6E7D8; --paper:#FFFDF9; --ink:#221812; --muted:#857468; --line:#EADBCB; --soft:#FAF1E6;
+  --accent:#E4571D; --working:#1E9E5A; --waiting:#E8862E; --idle:#A79B8D; --penuh:#C22B5C; --done:#221812;
+  --working-soft:#DFF3E4; --shadow:0 1px 3px rgba(90,50,20,.08),0 6px 18px rgba(90,50,20,.05);
+  --body:-apple-system,"SF Pro Text",system-ui,"Segoe UI","Helvetica Neue",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1D1712; --paper:#292019; --ink:#F5EBDF; --muted:#AC9C8B; --line:#3E322A; --soft:#332920;
+  --accent:#F2762E; --working:#3CCB7E; --waiting:#F6A04A; --idle:#6E6156; --penuh:#F0759F; --done:#F5EBDF;
+  --working-soft:#1E3A2A; --shadow:0 1px 3px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.25); color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);display:flex;flex-direction:column;height:100dvh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+#topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--line);z-index:3}
+body.mode-playground #topbar{display:none}
+#topbar .brand{font-weight:800;font-size:19px;letter-spacing:.04em}
+#topbar .brand span{color:var(--accent)}
+#topbar .sub{color:var(--muted);font-size:12px}
+#agentBtn{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;display:flex;gap:7px;align-items:center;background:var(--paper);min-height:40px}
+#agentBtn svg{width:18px;height:18px}
+
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:14px 14px 20px}
+#view-playground{padding:0;overflow:hidden;background:#2A1D12}
+#sceneWrap{position:absolute;inset:0}
+#scene{width:100%;height:100%;display:block}
+#scene [data-agent]{cursor:pointer}
+#scene [data-agent]:focus-visible{outline:none}
+#scene .selRing{stroke:var(--accent);stroke-width:3;fill:none;stroke-dasharray:8 5}
+#agentChip{position:absolute;left:12px;right:12px;bottom:12px;background:var(--paper);border-radius:16px;box-shadow:0 10px 34px rgba(30,15,0,.35);padding:12px 14px;display:flex;gap:12px;align-items:center;z-index:4}
+#agentChip .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;font-size:19px}
+#agentChip .who{flex:1;min-width:0}
+#agentChip .who b{font-size:16px}
+#agentChip .task{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agentChip .row{display:flex;gap:6px;margin-top:6px}
+
+#bottombar{display:flex;background:var(--paper);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:3}
+#bottombar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;color:var(--muted);font-size:11px;font-weight:600;position:relative;min-height:52px;justify-content:center}
+#bottombar button svg{width:23px;height:23px}
+#bottombar button[aria-pressed="true"]{color:var(--accent)}
+#bottombar .bdg{position:absolute;top:2px;right:calc(50% - 21px);background:var(--accent);color:#fff;border-radius:999px;min-width:18px;height:18px;padding:0 5px;font-size:11px;font-weight:800;display:none;place-items:center;line-height:18px;font-style:normal}
+#bottombar .bdg.on{display:grid}
+
+.card{background:var(--paper);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:16px}
+.meta{color:var(--muted);font-size:13px}
+.rowline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.chip.working{background:var(--working-soft);color:var(--working)}
+.chip.penuh{background:#FBE3EC;color:var(--penuh)}
+.chip.waiting{background:var(--waiting);color:#fff}
+.chip.done{background:var(--done);color:var(--paper)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--idle);flex:none}
+.dot.working{background:var(--working)} .dot.waiting{background:var(--waiting)} .dot.penuh{background:var(--penuh)} .dot.done{background:var(--done)}
+.btn{background:var(--accent);color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;min-height:44px}
+.btn.ghost{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:7px 13px;font-size:13px;min-height:40px}
+.btn:disabled{opacity:.5;cursor:default}
+form.grid{display:grid;gap:8px}
+form.grid .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{color:var(--muted);text-align:center;padding:26px 10px}
+.err{background:var(--waiting);color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:12px;display:none}
+.chain{margin:10px 0 0;padding:0;list-style:none;font-size:13px}
+.chain li{padding:4px 0 4px 16px;border-left:2px solid var(--line);position:relative;color:var(--muted)}
+.chain li b{color:var(--ink)}
+.chain li::before{content:"";position:absolute;left:-5px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.acts select{padding:6px 8px;font-size:13px;min-height:40px}
+.acts input{min-height:40px}
+.switch{position:relative;width:46px;height:26px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.switch i{position:absolute;inset:0;background:var(--idle);border-radius:999px;transition:.15s;pointer-events:none}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.switch input:checked + i{background:var(--working)}
+.switch input:checked + i::after{left:23px}
+
+/* chat */
+#view-chat{display:flex;flex-direction:column;padding:0}
+#chatList{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:82%;padding:8px 12px;border-radius:14px;background:var(--paper);box-shadow:var(--shadow);align-self:flex-start}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff}
+.msg .hd{font-size:12px;font-weight:800;margin-bottom:2px}
+.msg .hd time{font-weight:400;color:var(--muted);margin-left:6px}
+.msg.me .hd time{color:rgba(255,255,255,.78)}
+.msg .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .kind{font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;background:var(--waiting);color:#fff;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+.msg.report{border:2px solid var(--working)}
+#chatForm{display:flex;gap:6px;padding:10px;background:var(--paper);border-top:1px solid var(--line);padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#chatInput{flex:1;min-width:0;min-height:44px}
+#chatForm .btn{min-height:44px}
+#reportBtn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:0 10px;font-weight:700;white-space:nowrap;font-size:13px;min-height:44px}
+
+/* laporan */
+.ev{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.ev:first-child{border-top:0}
+.ev time{color:var(--muted);font-size:12px;white-space:nowrap;padding-top:2px}
+.ev .k{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:var(--soft);color:var(--muted);height:fit-content;white-space:nowrap}
+.ev .k.laporan{background:var(--working-soft);color:var(--working)}
+.ev .k.tugas{background:#E3ECFB;color:#2E6FD8}
+
+/* panel agent */
+#scrim{position:fixed;inset:0;background:rgba(20,10,0,.38);z-index:9}
+#agentPanel{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--paper);z-index:10;padding:18px;overflow-y:auto;box-shadow:-6px 0 30px rgba(0,0,0,.2)}
+#agentPanel h2{margin:0;font-size:21px}
+.agentRow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.agentRow .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+#tokenBox{background:var(--soft);border:1px dashed var(--accent);border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+#tokenBox code{overflow-wrap:anywhere;font-weight:700}
+#tokenBox textarea{width:100%;min-height:150px;margin-top:8px;font-size:12px}
+.closeX{color:var(--muted);font-weight:700;min-height:40px;padding:0 8px}
+
+/* animasi adegan pixel */
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes blinkc{0%,55%{opacity:1}56%,100%{opacity:0}}
+@keyframes steamup{0%{transform:translateY(0);opacity:0}35%{opacity:.75}100%{transform:translateY(-16px);opacity:0}}
+@keyframes zfloat{0%{transform:translate(0,0);opacity:0}30%{opacity:.9}100%{transform:translate(7px,-20px);opacity:0}}
+@keyframes wavearm{0%,100%{transform:translateX(0)}50%{transform:translateX(2px)}}
+.anim-bob{animation:bob 1.6s ease-in-out infinite}
+.anim-bob2{animation:bob 1.6s ease-in-out -.8s infinite}
+.anim-cursor{animation:blinkc 1s steps(1) infinite}
+.anim-steam{animation:steamup 2.4s ease-in infinite}
+.anim-steam2{animation:steamup 2.4s ease-in -1.2s infinite}
+.anim-z{animation:zfloat 3s ease-in infinite}
+.anim-z2{animation:zfloat 3s ease-in -1.5s infinite}
+.anim-wave{animation:wavearm .8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#scene *{animation:none!important}}
+</style>
+</head>
+<body class="mode-playground">
+<header id="topbar">
+  <div><div class="brand">CLAUDE <span>HQ</span></div><div class="sub" id="topSub">Markas semua agent Muse kamu</div></div>
+  <button id="agentBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.7c2.3.2 3.9 1.6 4.4 4.3"/></svg>Agent</button>
+</header>
+
+<main>
+  <section class="view" id="view-playground">
+    <div id="sceneWrap">
+      <svg id="scene" role="img" aria-label="Kantor pixel para agent" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid slice"></svg>
+      <div id="agentChip" hidden>
+        <div class="av" id="chipAv">M</div>
+        <div class="who">
+          <b id="chipName">Agent</b> <span class="chip" id="chipStatus">idle</span>
+          <div class="task" id="chipTask"></div>
+          <div class="row">
+            <button class="btn small" id="chipChat">Balas di Chat</button>
+            <button class="btn small ghost" id="chipTugas">Lihat Tugas</button>
+            <button class="btn small ghost" id="chipClose">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-chat" hidden>
+    <div id="chatList"><div class="empty">Memuat pesan...</div></div>
+    <form id="chatForm">
+      <input id="chatInput" autocomplete="off" placeholder="Ketik pesan, @nama buat tag agent">
+      <button type="button" id="reportBtn" title="Minta semua agent lapor sekarang">Minta Laporan</button>
+      <button type="submit" class="btn">Kirim</button>
+    </form>
+  </section>
+
+  <section class="view" id="view-tugas" hidden>
+    <div class="err" id="taskErr"></div>
+    <div class="card">
+      <h3>Tugas baru</h3>
+      <form class="grid" id="taskForm">
+        <input id="taskTitle" placeholder="Judul tugas" required>
+        <textarea id="taskDetail" rows="2" placeholder="Detail tugas (opsional)"></textarea>
+        <div class="two">
+          <select id="taskTo"></select>
+          <button class="btn" type="submit">Buat Tugas</button>
+        </div>
+      </form>
+    </div>
+    <div id="taskList"><div class="empty">Memuat tugas...</div></div>
+  </section>
+
+  <section class="view" id="view-cron" hidden>
+    <div class="card">
+      <h3>Daftar cron</h3>
+      <div class="meta">Jadwal otomatis yang berjalan di markas. Saklar di papan ini menandai aktif atau tidaknya di daftar pantauan Muwan.</div>
+    </div>
+    <div id="cronList"><div class="empty">Memuat cron...</div></div>
+    <div class="card">
+      <h3>Daftar cron baru</h3>
+      <form class="grid" id="cronForm">
+        <input id="cronName" placeholder="Nama cron" required>
+        <div class="two">
+          <input id="cronSched" placeholder="Jadwal, mis. tiap 8 jam" required>
+          <button class="btn" type="submit">Daftarkan</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="view-laporan" hidden>
+    <div class="card"><h3>Laporan dan peristiwa</h3><div class="meta">Semua laporan agent dan kejadian di papan, terbaru di atas.</div></div>
+    <div class="card" id="eventList"><div class="empty">Memuat peristiwa...</div></div>
+  </section>
+</main>
+
+<nav id="bottombar" aria-label="Navigasi utama">
+  <button data-view="playground" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5.5 10v9h13v-9"/><path d="M9.5 19v-5h5v5"/></svg>Playground</button>
+  <button data-view="chat" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z"/></svg>Chat<em class="bdg" id="chatBdg"></em></button>
+  <button data-view="tugas" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 2.5 2.5L11 10.5"/><path d="m13 12.5 2.5 2.5L20 10.5"/><path d="M4 20h16"/></svg>Tugas<em class="bdg" id="taskBdg"></em></button>
+  <button data-view="cron" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Cron</button>
+  <button data-view="laporan" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 12h6M9 16h6"/></svg>Laporan</button>
+</nav>
+
+<div id="scrim" hidden></div>
+<aside id="agentPanel" hidden aria-label="Kelola agent">
+  <div class="rowline" style="justify-content:space-between"><h2>Agent di markas</h2><button class="closeX" id="agentClose">Tutup</button></div>
+  <div id="agentList"></div>
+  <div class="card" style="margin-top:14px">
+    <h3>Tambah agent</h3>
+    <form class="grid" id="agentForm">
+      <input id="agentName" placeholder="Nama agent, mis. Wanglin" required>
+      <input id="agentRole" placeholder="Peran, mis. Agent Muse cadangan">
+      <button class="btn" type="submit">Tambah Agent</button>
+    </form>
+    <div id="tokenBox" hidden>
+      <div>Token buat <b id="tokenName"></b> (simpan baik-baik, cuma muncul sekali di sini):</div>
+      <code id="tokenVal"></code>
+      <div style="margin-top:8px">Kartu instruksi siap tempel ke Muse itu:</div>
+      <textarea id="kartuVal" readonly></textarea>
+      <button class="btn small" id="copyKartu" type="button" style="margin-top:8px">Salin Kartu</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = iso => iso ? new Date(iso).toLocaleString("id-ID", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
+const AVATAR = ["#2E6FD8","#1FA463","#C2410C","#7A5BB5","#B4235A","#4D7C0F","#0369A1"];
+const STC = {working:"#1E9E5A", waiting:"#E8862E", penuh:"#C22B5C", done:"#E8E3D8", idle:"#A79B8D", offline:"#6E6156"};
+let board = {agents:[], tasks:[], crons:[], events:[]};
+let view = "playground", chatSeen = localStorage.getItem("hq_chat_seen") || "", lastChatTs = "";
+
+async function api(path, data){
+  const opt = data ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)} : {};
+  const r = await fetch(path, {cache:"no-store", ...opt});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+function nameOf(id){ if (id === "ceo") return "Alan"; const a = board.agents.find(a => a.id === id); return a ? a.name : id; }
+function colorOf(id){ const i = board.agents.findIndex(a => a.id === id); return i < 0 ? "#221812" : AVATAR[i % AVATAR.length]; }
+
+/* ---------- navigasi ---------- */
+function setView(v){
+  view = v;
+  document.body.classList.toggle("mode-playground", v === "playground");
+  document.querySelectorAll("#bottombar button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  ["playground","chat","tugas","cron","laporan"].forEach(x => $("view-" + x).hidden = x !== v);
+  if (v === "chat"){ localStorage.setItem("hq_chat_seen", lastChatTs); chatSeen = lastChatTs; drawBadges(); scrollChat(); }
+  if (v === "playground") requestAnimationFrame(() => renderScene(true));
+}
+document.querySelectorAll("#bottombar button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+function drawBadges(){
+  const unread = chatMsgs.filter(m => m.ts > chatSeen && m.who !== "ceo").length;
+  const cb = $("chatBdg"); cb.textContent = unread || ""; cb.className = "bdg" + (unread ? " on" : "");
+  const open = board.tasks.filter(t => t.status !== "done").length;
+  const tb = $("taskBdg"); tb.textContent = open || ""; tb.className = "bdg" + (open ? " on" : "");
+}
+
+/* ---------- chat grup ---------- */
+let chatMsgs = [];
+function msgEl(m){
+  const d = document.createElement("div");
+  d.className = "msg" + (m.who === "ceo" ? " me" : "") + (m.kind === "report" ? " report" : "");
+  const kind = m.kind === "report" ? '<span class="kind">Laporan</span>' : m.kind === "report_request" ? '<span class="kind">Absen</span>' : "";
+  d.innerHTML = `<div class="hd"><span class="nm">${esc(m.who_name)}</span><time>${fmt(m.ts)}</time>${kind}</div><div class="tx"></div>`;
+  if (m.who !== "ceo") d.querySelector(".nm").style.color = colorOf(m.who);
+  let text = m.text;
+  if (m.to && m.to !== "all" && !text.startsWith("@")) text = "@" + m.to_name + " " + text;
+  d.querySelector(".tx").textContent = text;
+  return d;
+}
+function scrollChat(){ const l = $("chatList"); l.scrollTop = l.scrollHeight; }
+async function loadChat(){
+  try{
+    const j = await api("/api/chat/log");
+    const msgs = (j.messages || []).filter(m => m.chat_id === "grup" || m.kind);
+    const fresh = msgs.filter(m => !chatMsgs.some(x => x.ts === m.ts));
+    if (fresh.length){
+      const empty = $("chatList").querySelector(".empty"); if (empty) empty.remove();
+      fresh.forEach(m => $("chatList").append(msgEl(m)));
+      chatMsgs = msgs;
+      lastChatTs = msgs.length ? msgs[msgs.length - 1].ts : lastChatTs;
+      if (view === "chat"){ localStorage.setItem("hq_chat_seen", lastChatTs); chatSeen = lastChatTs; }
+      scrollChat();
+    }
+    if (!chatMsgs.length) $("chatList").innerHTML = '<div class="empty">Belum ada pesan. Mulai obrolan grupnya.</div>';
+    drawBadges();
+  }catch(e){
+    if (!chatMsgs.length) $("chatList").innerHTML = '<div class="empty">Belum tersambung ke papan. Mencoba lagi...</div>';
+  }
+}
+$("chatForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const inp = $("chatInput"), text = inp.value.trim();
+  if (!text) return;
+  let to = "all";
+  const m = text.match(/^@(\S+)\s+/);
+  if (m){ const a = board.agents.find(a => a.name.toLowerCase() === m[1].toLowerCase() || a.id === m[1].toLowerCase()); if (a) to = a.id; }
+  inp.value = "";
+  try{ await api("/api/chat/send", {text, to}); loadChat(); }catch(err){ alert("Gagal kirim: " + err.message); }
+});
+$("reportBtn").addEventListener("click", async () => {
+  try{ await api("/api/chat/send", {text:"Semuanya laporan sekarang: lagi ngerjain apa, progres sampai mana, ada kendala apa.", kind:"report_request"}); loadChat(); }catch(err){ alert("Gagal: " + err.message); }
+});
+
+/* ---------- tugas ---------- */
+function taskCard(t){
+  const d = document.createElement("div"); d.className = "card";
+  const st = t.status === "done" ? "done" : t.to ? "working" : "waiting";
+  const stText = t.status === "done" ? "Selesai" : t.status === "claimed" ? "Diambil " + nameOf(t.to) : t.to ? "Ditawarkan ke " + nameOf(t.to) : "Antrean umum";
+  d.innerHTML = `<div class="rowline"><span class="dot ${st}"></span><h3 style="flex:1">${esc(t.title)}</h3><span class="chip ${st}">${stText}</span></div>
+    ${t.detail ? `<div style="margin-top:4px">${esc(t.detail)}</div>` : ""}
+    <div class="meta">dari ${esc(nameOf(t.from))} · ${fmt(t.created)}${t.result ? ` · hasil: ${esc(t.result)}` : ""}</div>
+    <ul class="chain">${t.chain.map(c => `<li><b>${esc(nameOf(c.by))}</b> ${esc(c.action)}${(c.action === "lempar" || c.action === "buat") && c.to ? " ke " + esc(nameOf(c.to)) : ""} · ${fmt(c.at)}${c.note ? " · " + esc(c.note) : ""}</li>`).join("")}</ul>`;
+  if (t.status !== "done"){
+    const acts = document.createElement("div"); acts.className = "acts";
+    const sel = document.createElement("select");
+    sel.innerHTML = board.agents.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+    if (t.to) sel.value = t.to;
+    const note = document.createElement("input"); note.placeholder = "Catatan / hasil"; note.style.flex = "1"; note.style.minWidth = "130px";
+    const bClaim = document.createElement("button"); bClaim.className = "btn small"; bClaim.textContent = "Ambil";
+    bClaim.addEventListener("click", () => taskAct(t.id, "claim", {as: sel.value}));
+    const bHand = document.createElement("button"); bHand.className = "btn small ghost"; bHand.textContent = "Lempar";
+    bHand.addEventListener("click", () => taskAct(t.id, "handoff", {as: t.to || "ceo", to: sel.value, note: note.value}));
+    const bDone = document.createElement("button"); bDone.className = "btn small ghost"; bDone.textContent = "Selesai";
+    bDone.addEventListener("click", () => taskAct(t.id, "done", {as: t.to || sel.value, result: note.value}));
+    acts.append(sel, note, bClaim, bHand, bDone);
+    d.append(acts);
+  }
+  return d;
+}
+async function taskAct(id, act, data){
+  try{ await api(`/api/tasks/${id}/${act}`, data); loadBoard(); }
+  catch(e){ const er = $("taskErr"); er.textContent = e.message; er.style.display = "block"; setTimeout(() => er.style.display = "none", 4000); }
+}
+function drawTasks(){
+  const list = $("taskList"); list.innerHTML = "";
+  const sel = $("taskTo");
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Antrean umum (siapa saja)</option>' + board.agents.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  sel.value = cur;
+  if (!board.tasks.length){ list.innerHTML = '<div class="empty">Belum ada tugas di papan.</div>'; return; }
+  board.tasks.forEach(t => list.append(taskCard(t)));
+}
+$("taskForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try{
+    await api("/api/tasks", {title: $("taskTitle").value.trim(), detail: $("taskDetail").value.trim(), to: $("taskTo").value || null});
+    $("taskTitle").value = ""; $("taskDetail").value = ""; loadBoard();
+  }catch(err){ alert("Gagal: " + err.message); }
+});
+
+/* ---------- cron ---------- */
+function drawCrons(){
+  const list = $("cronList"); list.innerHTML = "";
+  if (!board.crons.length){ list.innerHTML = '<div class="empty">Belum ada cron terdaftar.</div>'; return; }
+  board.crons.forEach(c => {
+    const d = document.createElement("div"); d.className = "card";
+    d.innerHTML = `<div class="rowline"><h3 style="flex:1">${esc(c.name)}</h3>
+      <label class="switch"><input type="checkbox" ${c.enabled ? "checked" : ""}><i></i></label></div>
+      <div class="meta">${esc(c.schedule)} · penanggung jawab ${esc(nameOf(c.owner))}${c.last_run ? " · terakhir jalan " + fmt(c.last_run) : " · belum ada laporan jalan"}${c.note ? " · " + esc(c.note) : ""}</div>`;
+    d.querySelector("input").addEventListener("change", async ev => {
+      try{ await api(`/api/crons/${c.id}/toggle`, {enabled: ev.target.checked}); loadBoard(); }catch(e){ alert("Gagal: " + e.message); }
+    });
+    list.append(d);
+  });
+}
+$("cronForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try{ await api("/api/crons", {name: $("cronName").value.trim(), schedule: $("cronSched").value.trim(), owner: "muwan"}); $("cronName").value = ""; $("cronSched").value = ""; loadBoard(); }
+  catch(err){ alert("Gagal: " + err.message); }
+});
+
+/* ---------- laporan ---------- */
+function drawEvents(){
+  const list = $("eventList"); list.innerHTML = "";
+  const evs = [...board.events].reverse();
+  if (!evs.length){ list.innerHTML = '<div class="empty">Belum ada peristiwa.</div>'; return; }
+  evs.forEach(e => {
+    const d = document.createElement("div"); d.className = "ev";
+    d.innerHTML = `<time>${fmt(e.ts)}</time><span class="k ${esc(e.kind)}">${esc(e.kind)}</span><div><b>${esc(nameOf(e.actor))}</b> ${esc(e.text)}</div>`;
+    list.append(d);
+  });
+}
+
+/* ---------- panel agent ---------- */
+function drawAgents(){
+  const list = $("agentList"); list.innerHTML = "";
+  if (!board.agents.length) list.innerHTML = '<div class="empty">Belum ada agent. Tambahkan yang pertama di bawah.</div>';
+  board.agents.forEach((a, i) => {
+    const d = document.createElement("div"); d.className = "agentRow";
+    d.innerHTML = `<div class="av" style="background:${AVATAR[i % AVATAR.length]}">${esc(a.name[0])}</div>
+      <div style="flex:1"><b>${esc(a.name)}</b> <span class="meta">${esc(a.role || "")}</span><div class="meta">${esc(a.task || "Tidak ada tugas aktif")} · beban ${a.load}/3</div></div>
+      <span class="chip ${a.status}"><span class="dot ${a.status}"></span> ${esc(a.status)}</span>`;
+    list.append(d);
+  });
+}
+function kartu(name, id, token){
+  return `KARTU ANGGOTA MARKAS CLAUDE HQ
+
+Kamu adalah ${name}, salah satu agent Muse di markas bersama milik Alan. Markasnya berupa papan bersama di alamat ini: ${location.origin}
+
+Token pribadimu (rahasia, jangan dibagi ke siapa pun): ${token}
+ID agentmu: ${id}
+
+Cara memakai papan (kirim request HTTP, selalu pakai header X-Agent-Token: ${token}):
+1. Cek inbox: GET ${location.origin}/api/agent/inbox
+   Isinya: tugas untukmu, antrean umum, pesan baru, dan permintaan laporan.
+2. Lapor status: POST ${location.origin}/api/agent/status  body {"status":"working","task":"lagi ngerjain apa"}
+   Status yang sah: idle, working, waiting, done, penuh, offline.
+3. Ambil tugas: POST ${location.origin}/api/tasks/<id>/claim  body {}
+   Ganti <id> dengan id tugas. Batas bebanmu 3 tugas aktif.
+4. Lempar tugas kalau kamu penuh atau sibuk: POST ${location.origin}/api/tasks/<id>/handoff  body {"to":"<id agent lain>","note":"alasan"}
+5. Selesaikan tugas: POST ${location.origin}/api/tasks/<id>/done  body {"result":"ringkasan hasil"}
+6. Kirim laporan: POST ${location.origin}/api/agent/report  body {"text":"isi laporan"}
+7. Ngobrol di grup: POST ${location.origin}/api/chat/send  body {"text":"pesanmu"}
+
+Aturan main:
+- Setiap mulai sesi atau setiap Alan bilang "cek papan", cek inbox dulu.
+- Kalau ada permintaan laporan, jawab lewat endpoint laporan: lagi ngerjain apa, progres sampai mana, kendala apa.
+- Kalau bebanmu penuh, lempar tugas ke agent berikutnya dan catat alasannya. Jangan diamkan tugas.
+- Semua yang kamu tulis di papan bisa dibaca Alan dan agent lain.`;
+}
+$("agentForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try{
+    const a = await api("/api/agents", {name: $("agentName").value.trim(), role: $("agentRole").value.trim()});
+    $("agentName").value = ""; $("agentRole").value = "";
+    $("tokenBox").hidden = false;
+    $("tokenName").textContent = a.name;
+    $("tokenVal").textContent = a.token;
+    $("kartuVal").value = kartu(a.name, a.id, a.token);
+    loadBoard();
+  }catch(err){ alert("Gagal: " + err.message); }
+});
+$("copyKartu").addEventListener("click", () => { $("kartuVal").select(); navigator.clipboard && navigator.clipboard.writeText($("kartuVal").value); });
+$("agentBtn").addEventListener("click", () => { $("agentPanel").hidden = false; $("scrim").hidden = false; drawAgents(); });
+function closePanel(){ $("agentPanel").hidden = true; $("scrim").hidden = true; }
+$("agentClose").addEventListener("click", closePanel);
+$("scrim").addEventListener("click", closePanel);
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ closePanel(); $("agentChip").hidden = true; } });
+
+/* ================= ADEGAN PIXEL PLAYGROUND ================= */
+const SKIN = ["#F2C297","#C68642","#8D5524","#FFDBAC","#A0662C"];
+const HAIRC = ["#2B2118","#4A2F1B","#6E6E6E","#B5533C","#23232B"];
+function makeLayout(aspect){
+  const vbH = 760;
+  const vbW = Math.max(400, Math.min(1240, Math.round(vbH * aspect)));
+  const wall = Math.round(vbH * 0.44);
+  const deskW = Math.max(108, Math.min(180, Math.floor((vbW - 48) / 3) - 14));
+  const rowY = [wall - 34, wall + 128];
+  const desks = [];
+  [[0, 3], [1, 2]].forEach(([r, n]) => {
+    const gap = Math.min(90, Math.max(10, (vbW - n * deskW) / (n + 1)));
+    const rowW = n * deskW + (n - 1) * gap, startX = (vbW - rowW) / 2;
+    for (let c = 0; c < n; c++) desks.push({x: Math.round(startX + c * (deskW + gap)), y: rowY[r], w: deskW});
+  });
+  const winW = Math.round(Math.min(250, Math.max(150, vbW * 0.27)));
+  const shelfW = Math.round(Math.min(228, Math.max(140, vbW * 0.25)));
+  const rugW = Math.round(Math.min(620, vbW * 0.68));
+  return { vbW, vbH, wall,
+    win: {x: vbW < 560 ? 22 : 44, y: 50, w: winW, h: 152},
+    clock: {x: vbW - 46, y: 46, r: 21},
+    shelf: {x: vbW - shelfW - 26, y: 96, w: shelfW},
+    desks,
+    sofa: {x: 18, y: vbH - 178},
+    idleStand: {x: vbW - 84, y: vbH - 34},
+    rug: {x: Math.round((vbW - rugW) / 2), y: rowY[1] + 64, w: rugW, h: vbH - (rowY[1] + 64) - 24} };
+}
+function hairSVG(i, cx, top){
+  const hc = HAIRC[i % HAIRC.length];
+  switch(i % 5){
+    case 0: return `<rect x="${cx-18}" y="${top}" width="36" height="10" fill="${hc}"/><rect x="${cx-18}" y="${top+10}" width="6" height="8" fill="${hc}"/><rect x="${cx+12}" y="${top+10}" width="6" height="8" fill="${hc}"/>`;
+    case 1: return `<rect x="${cx-18}" y="${top}" width="36" height="10" fill="${hc}"/><rect x="${cx+8}" y="${top-10}" width="14" height="12" fill="${hc}"/>`;
+    case 2: return `<rect x="${cx-18}" y="${top-4}" width="36" height="14" fill="${hc}"/><rect x="${cx-6}" y="${top-10}" width="12" height="8" fill="${hc}"/>`;
+    case 3: return `<rect x="${cx-20}" y="${top}" width="40" height="12" fill="${hc}"/><rect x="${cx-20}" y="${top+12}" width="7" height="30" fill="${hc}"/><rect x="${cx+13}" y="${top+12}" width="7" height="30" fill="${hc}"/>`;
+    default: return `<rect x="${cx-12}" y="${top+29}" width="24" height="8" fill="${hc}"/>`;
+  }
+}
+function faceSVG(cx, top, mood){
+  const ey = top + 16;
+  const mouth = mood === "o" ? `<rect x="${cx-3}" y="${top+25}" width="6" height="6" fill="#7A4A2B"/>`
+    : mood === "flat" ? `<rect x="${cx-5}" y="${top+27}" width="10" height="3" fill="#7A4A2B"/>`
+    : `<rect x="${cx-6}" y="${top+26}" width="12" height="3" fill="#7A4A2B"/><rect x="${cx-6}" y="${top+23}" width="3" height="3" fill="#7A4A2B"/><rect x="${cx+3}" y="${top+23}" width="3" height="3" fill="#7A4A2B"/>`;
+  return `<rect x="${cx-9}" y="${ey}" width="5" height="6" fill="#26221F"/><rect x="${cx+4}" y="${ey}" width="5" height="6" fill="#26221F"/>${mouth}`;
+}
+function headSVG(a, i, cx, top, mood){
+  return `<rect x="${cx-18}" y="${top}" width="36" height="36" fill="${SKIN[i % SKIN.length]}"/>${hairSVG(i, cx, top)}${faceSVG(cx, top, mood)}`;
+}
+let sceneW = 960;
+function bubbleSVG(cx, yBottom, text, tone){
+  const t = text.length > 30 ? text.slice(0, 29) + "…" : text;
+  const w = Math.max(36, t.length * 7.3 + 18), x = Math.max(4, Math.min(cx - w / 2, sceneW - w - 4)), y = yBottom - 32;
+  const fill = tone === "bad" ? "#FDE7EF" : tone === "warn" ? "#FFF1DE" : tone === "good" ? "#E2F4E6" : "#FFFDF9";
+  const stroke = tone === "bad" ? "#C22B5C" : tone === "warn" ? "#E8862E" : tone === "good" ? "#1E9E5A" : "#D8C6AE";
+  return `<g><polygon points="${cx-6},${y+23} ${cx+6},${y+23} ${cx},${y+31}" fill="${fill}"/><rect x="${x}" y="${y}" width="${w}" height="24" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/><text x="${x + w / 2}" y="${y+16.5}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#33241A" shape-rendering="auto" font-family="inherit">${esc(t)}</text></g>`;
+}
+function deskSVG(desk, a, i){
+  const x = desk.x, y = desk.y, w = desk.w, monCx = x + Math.round(w * 0.71), charCx = x + Math.round(w * 0.38), st = a.status;
+  let screen;
+  if (st === "working"){
+    screen = `<rect x="${monCx-31}" y="${y-46}" width="62" height="42" fill="#241F1A"/><rect x="${monCx-26}" y="${y-41}" width="52" height="32" fill="#1E2B26"/>
+    <rect x="${monCx-21}" y="${y-36}" width="24" height="4" fill="#57D38C"/><rect x="${monCx-21}" y="${y-29}" width="34" height="4" fill="#7FB2E5"/><rect x="${monCx-21}" y="${y-22}" width="16" height="4" fill="#E8B34B"/><rect x="${monCx-21}" y="${y-15}" width="27" height="4" fill="#57D38C"/><rect class="anim-cursor" x="${monCx+8}" y="${y-15}" width="5" height="4" fill="#FFFDF9"/>`;
+  } else if (st === "waiting"){
+    screen = `<rect x="${monCx-31}" y="${y-46}" width="62" height="42" fill="#241F1A"/><rect x="${monCx-26}" y="${y-41}" width="52" height="32" fill="#2B2118"/><rect x="${monCx-3}" y="${y-37}" width="6" height="19" fill="#E8862E"/><rect x="${monCx-3}" y="${y-14}" width="6" height="6" fill="#E8862E"/>`;
+  } else {
+    screen = `<rect x="${monCx-31}" y="${y-46}" width="62" height="42" fill="#241F1A"/><rect x="${monCx-26}" y="${y-41}" width="52" height="32" fill="#171310"/><rect x="${monCx-20}" y="${y-38}" width="18" height="3" fill="#2A251F"/>`;
+  }
+  const plateW = a.name.length * 8 + 30, plateX = x + w / 2 - plateW / 2;
+  return `${screen}<rect x="${monCx-4}" y="${y-4}" width="8" height="6" fill="#241F1A"/>
+  <rect x="${charCx-20}" y="${y+1}" width="40" height="6" fill="#3A332C"/>
+  <rect x="${x+12}" y="${y-3}" width="20" height="5" fill="#FFFDF9"/><rect x="${x+15}" y="${y-6}" width="20" height="5" fill="#EFE6D8"/>
+  <rect x="${x+w-20}" y="${y-9}" width="11" height="10" fill="${AVATAR[i % AVATAR.length]}"/><rect x="${x+w-9}" y="${y-6}" width="3" height="5" fill="${AVATAR[i % AVATAR.length]}"/>
+  <rect x="${x}" y="${y}" width="${w}" height="9" fill="#B9835A"/><rect x="${x}" y="${y+9}" width="${w}" height="45" fill="#9C6B40"/><rect x="${x}" y="${y+54}" width="${w}" height="4" fill="#7C5230"/>
+  <rect x="${plateX}" y="${y+18}" width="${plateW}" height="20" rx="4" fill="${st === "offline" ? "#4A4038" : "#33241A"}"/>
+  <circle cx="${plateX+11}" cy="${y+28}" r="4" fill="${STC[st] || "#A79B8D"}"/>
+  <text x="${plateX+20}" y="${y+32}" font-size="12" font-weight="700" fill="#FFDF9E" shape-rendering="auto" font-family="inherit">${esc(a.name)}</text>`;
+}
+function seatedSVG(a, i, desk){
+  const shirt = AVATAR[i % AVATAR.length], cx = desk.x + Math.round(desk.w * 0.38), top = desk.y - 72, st = a.status;
+  const mood = st === "waiting" ? "o" : "happy";
+  const inner = `<rect x="${cx-23}" y="${desk.y-38}" width="46" height="40" fill="${shirt}"/>${headSVG(a, i, cx, top, mood)}
+    ${st === "waiting" ? `<rect x="${cx+23}" y="${top-4}" width="8" height="32" fill="${shirt}"/><rect x="${cx+23}" y="${top-13}" width="8" height="10" fill="${SKIN[i % SKIN.length]}"/>` : ""}`;
+  let s = `<rect x="${cx-27}" y="${desk.y-46}" width="54" height="10" fill="#6E4A2F"/>`;
+  s += st === "working" ? `<g class="anim-bob${i % 2 ? "2" : ""}">${inner}</g>` : `<g>${inner}</g>`;
+  if (st === "working") s += `<rect x="${cx-20}" y="${desk.y-12}" width="40" height="7" fill="${shirt}"/>`;
+  s += deskSVG(desk, a, i);
+  return s;
+}
+function standingSVG(a, i, cx, base, pose){
+  const shirt = AVATAR[i % AVATAR.length], skin = SKIN[i % SKIN.length], top = base - 118;
+  const mood = pose === "penuh" ? "o" : pose === "done" ? "happy" : "flat";
+  let arms = "";
+  if (pose === "penuh") arms = `<rect x="${cx-32}" y="${top+4}" width="8" height="30" fill="${shirt}"/><rect x="${cx-32}" y="${top-4}" width="8" height="9" fill="${skin}"/><g class="anim-wave"><rect x="${cx+24}" y="${top+4}" width="8" height="30" fill="${shirt}"/><rect x="${cx+24}" y="${top-4}" width="8" height="9" fill="${skin}"/></g>`;
+  else if (pose === "done") arms = `<rect x="${cx-32}" y="${base-78}" width="8" height="30" fill="${shirt}"/><rect x="${cx-32}" y="${base-48}" width="8" height="9" fill="${skin}"/><g class="anim-wave"><rect x="${cx+24}" y="${top+4}" width="8" height="30" fill="${shirt}"/><rect x="${cx+24}" y="${top-4}" width="8" height="9" fill="${skin}"/></g>`;
+  else arms = `<rect x="${cx-32}" y="${base-78}" width="8" height="30" fill="${shirt}"/><rect x="${cx-32}" y="${base-48}" width="8" height="9" fill="${skin}"/><rect x="${cx+24}" y="${base-78}" width="8" height="30" fill="${shirt}"/><rect x="${cx+24}" y="${base-56}" width="16" height="7" fill="${shirt}"/><rect x="${cx+36}" y="${base-62}" width="10" height="10" fill="#FFFDF9"/><circle class="anim-steam" cx="${cx+39}" cy="${base-66}" r="2.4" fill="#FFFFFF" opacity="0"/><circle class="anim-steam2" cx="${cx+43}" cy="${base-66}" r="1.8" fill="#FFFFFF" opacity="0"/>`;
+  return `<rect x="${cx-20}" y="${base-40}" width="16" height="40" fill="#3A3F4A"/><rect x="${cx+4}" y="${base-40}" width="16" height="40" fill="#3A3F4A"/>
+  <rect x="${cx-22}" y="${base-5}" width="20" height="5" fill="#26221F"/><rect x="${cx+2}" y="${base-5}" width="20" height="5" fill="#26221F"/>
+  <rect x="${cx-23}" y="${base-80}" width="46" height="42" fill="${shirt}"/>${arms}${headSVG(a, i, cx, top, mood)}`;
+}
+function sofaCharSVG(a, i, L, seat){
+  const shirt = AVATAR[i % AVATAR.length], cx = L.sofa.x + 40 + seat * 66, top = L.sofa.y - 58;
+  return `<rect x="${cx-22}" y="${L.sofa.y-24}" width="44" height="40" fill="${shirt}"/>${headSVG(a, i, cx, top, "flat")}
+  <text class="anim-z" x="${cx+24}" y="${top+6}" font-size="15" font-weight="800" fill="#6B5A49" shape-rendering="auto" font-family="inherit">Z</text>
+  <text class="anim-z2" x="${cx+31}" y="${top-2}" font-size="11" font-weight="800" fill="#6B5A49" shape-rendering="auto" font-family="inherit">Z</text>`;
+}
+function roomSVG(L){
+  const W = L.vbW, H = L.vbH;
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="#8A5A33"/>`;
+  s += `<rect x="0" y="0" width="${W}" height="${L.wall}" fill="#F1E2CE"/><rect x="0" y="${L.wall-24}" width="${W}" height="24" fill="#E4CDA9"/><rect x="0" y="${L.wall-3}" width="${W}" height="3" fill="#C8A878"/>`;
+  s += `<rect x="0" y="${L.wall}" width="${W}" height="${H-L.wall}" fill="#B9835A"/>`;
+  for (let y = L.wall + 26, k = 0; y < H; y += 26, k++){
+    s += `<rect x="0" y="${y}" width="${W}" height="2" fill="#A06C3E"/><rect x="${(k * 173) % W}" y="${y-26}" width="2" height="26" fill="#A06C3E"/>`;
+  }
+  const wn = L.win;
+  s += `<polygon points="${wn.x+10},${wn.y+wn.h} ${wn.x+wn.w+30},${wn.y+wn.h} ${wn.x+wn.w+130},${L.wall+70} ${wn.x+60},${L.wall+70}" fill="#FFF3C4" opacity="0.20" shape-rendering="auto"/>`;
+  s += `<rect x="${wn.x-6}" y="${wn.y-6}" width="${wn.w+12}" height="${wn.h+12}" fill="#8A5A33"/><rect x="${wn.x}" y="${wn.y}" width="${wn.w}" height="${wn.h}" fill="#BEE6F2"/>
+  <circle cx="${wn.x+wn.w-46}" cy="${wn.y+36}" r="17" fill="#FFD94D" shape-rendering="auto"/>
+  <rect x="${wn.x+18}" y="${wn.y+30}" width="52" height="12" fill="#FFFFFF"/><rect x="${wn.x+34}" y="${wn.y+20}" width="34" height="12" fill="#FFFFFF"/>
+  <rect x="${wn.x+wn.w-110}" y="${wn.y+74}" width="62" height="13" fill="#FFFFFF"/><rect x="${wn.x+wn.w-92}" y="${wn.y+63}" width="38" height="13" fill="#FFFFFF"/>
+  <rect x="${wn.x}" y="${wn.y+wn.h-34}" width="${wn.w}" height="34" fill="#8FBF7A"/><rect x="${wn.x}" y="${wn.y+wn.h-40}" width="${wn.w}" height="8" fill="#7DAE66"/>
+  <rect x="${wn.x + wn.w/2 - 3}" y="${wn.y}" width="6" height="${wn.h}" fill="#8A5A33"/><rect x="${wn.x}" y="${wn.y + wn.h/2 - 3}" width="${wn.w}" height="6" fill="#8A5A33"/>
+  <rect x="${wn.x-10}" y="${wn.y+wn.h+6}" width="${wn.w+20}" height="8" fill="#744A29"/>`;
+  const ck = L.clock;
+  s += `<circle cx="${ck.x}" cy="${ck.y}" r="${ck.r + 6}" fill="#8A5A33" shape-rendering="auto"/><circle cx="${ck.x}" cy="${ck.y}" r="${ck.r}" fill="#FFFDF9" shape-rendering="auto"/><g id="clockHands" data-cx="${ck.x}" data-cy="${ck.y}" data-r="${ck.r}"></g>`;
+  const sh = L.shelf, BOOKC = ["#C4552F","#2E6FD8","#1E9E5A","#E8B34B","#7A5BB5","#C22B5C","#4D7C0F"];
+  s += `<rect x="${sh.x}" y="${sh.y}" width="${sh.w}" height="158" fill="#8A5A33"/><rect x="${sh.x+6}" y="${sh.y+6}" width="${sh.w-12}" height="146" fill="#6E4525"/>`;
+  let seed = 3;
+  [52, 100, 148].forEach(off => {
+    let bx = sh.x + 12;
+    while (bx < sh.x + sh.w - 20){
+      seed = (seed * 29 + 7) % 97;
+      const bw = 8 + (seed % 7), bh = 26 + (seed % 11);
+      s += `<rect x="${bx}" y="${sh.y + off - bh}" width="${bw}" height="${bh}" fill="${BOOKC[seed % 7]}"/>`;
+      bx += bw + 2;
+    }
+    s += `<rect x="${sh.x+6}" y="${sh.y+off}" width="${sh.w-12}" height="6" fill="#8A5A33"/>`;
+  });
+  s += `<rect x="${sh.x+10}" y="${sh.y-14}" width="16" height="14" fill="#B5533C"/><rect x="${sh.x+6}" y="${sh.y-26}" width="6" height="14" fill="#4D7C0F"/><rect x="${sh.x+15}" y="${sh.y-30}" width="6" height="18" fill="#5E9142"/><rect x="${sh.x+24}" y="${sh.y-24}" width="6" height="12" fill="#4D7C0F"/>`;
+  if (sh.x - (wn.x + wn.w) > 170){
+    const picX = (wn.x + wn.w + sh.x) / 2 - 55;
+    s += `<rect x="${picX}" y="${L.win.y+16}" width="110" height="76" fill="#8A5A33"/><rect x="${picX+6}" y="${L.win.y+22}" width="98" height="64" fill="#DCE9E4"/><polygon points="${picX+6},${L.win.y+86} ${picX+44},${L.win.y+44} ${picX+72},${L.win.y+86}" fill="#7DAE66"/><polygon points="${picX+48},${L.win.y+86} ${picX+80},${L.win.y+54} ${picX+104},${L.win.y+86}" fill="#5E9142"/><circle cx="${picX+24}" cy="${L.win.y+36}" r="7" fill="#FFD94D" shape-rendering="auto"/>`;
+  }
+  const rg = L.rug;
+  s += `<rect x="${rg.x}" y="${rg.y}" width="${rg.w}" height="${rg.h}" fill="#C05B2E"/><rect x="${rg.x+10}" y="${rg.y+10}" width="${rg.w-20}" height="${rg.h-20}" fill="#CE6B3C"/><rect x="${rg.x+22}" y="${rg.y+22}" width="${rg.w-44}" height="${rg.h-44}" fill="#C05B2E"/><rect x="${rg.x+34}" y="${rg.y+34}" width="${rg.w-68}" height="${rg.h-68}" fill="#D4693B"/>`;
+  const sf = L.sofa;
+  s += `<rect x="${sf.x}" y="${sf.y}" width="148" height="30" fill="#6B8A58"/><rect x="${sf.x-4}" y="${sf.y+24}" width="156" height="24" fill="#7D9B6A"/><rect x="${sf.x-6}" y="${sf.y+8}" width="16" height="44" fill="#6B8A58"/><rect x="${sf.x+138}" y="${sf.y+8}" width="16" height="44" fill="#6B8A58"/><rect x="${sf.x+2}" y="${sf.y+52}" width="10" height="8" fill="#5E4A33"/><rect x="${sf.x+136}" y="${sf.y+52}" width="10" height="8" fill="#5E4A33"/>`;
+  s += `<rect x="12" y="${H-54}" width="30" height="24" fill="#B5533C"/><rect x="18" y="${H-76}" width="7" height="24" fill="#4D7C0F"/><rect x="27" y="${H-84}" width="7" height="32" fill="#5E9142"/><rect x="36" y="${H-72}" width="7" height="20" fill="#4D7C0F"/>`;
+  return s;
+}
+let sceneSig = "", selectedAgent = null;
+function updateClockHands(){
+  const g = document.getElementById("clockHands"); if (!g) return;
+  const cx = +g.dataset.cx, cy = +g.dataset.cy, r = +g.dataset.r || 21, d = new Date();
+  const ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2, ma = d.getMinutes() / 60 * Math.PI * 2;
+  g.innerHTML = `<line x1="${cx}" y1="${cy}" x2="${cx + Math.sin(ha) * r * 0.55}" y2="${cy - Math.cos(ha) * r * 0.55}" stroke="#33241A" stroke-width="4"/><line x1="${cx}" y1="${cy}" x2="${cx + Math.sin(ma) * r * 0.85}" y2="${cy - Math.cos(ma) * r * 0.85}" stroke="#33241A" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="3" fill="#C22B5C"/>`;
+}
+setInterval(updateClockHands, 20000);
+function emptyDeskSVG(desk){
+  const x = desk.x, y = desk.y, w = desk.w, monCx = x + Math.round(w * 0.71);
+  return `<rect x="${monCx-31}" y="${y-46}" width="62" height="42" fill="#241F1A"/><rect x="${monCx-26}" y="${y-41}" width="52" height="32" fill="#171310"/><rect x="${monCx-4}" y="${y-4}" width="8" height="6" fill="#241F1A"/>
+  <rect x="${x+12}" y="${y-3}" width="20" height="5" fill="#FFFDF9"/>
+  <rect x="${x}" y="${y}" width="${w}" height="9" fill="#B9835A"/><rect x="${x}" y="${y+9}" width="${w}" height="45" fill="#9C6B40"/><rect x="${x}" y="${y+54}" width="${w}" height="4" fill="#7C5230"/>`;
+}
+function renderScene(force){
+  const wrap = $("sceneWrap"); if (!wrap || view !== "playground") return;
+  const W = wrap.clientWidth, H = wrap.clientHeight; if (!W || !H) return;
+  const L = makeLayout(W / H);
+  sceneW = L.vbW;
+  const sig = "a" + Math.round((W / H) * 20);
+  const dataSig = sig + "|" + board.agents.map(a => a.id + a.status + (a.task || "")).join("|") + "|" + (selectedAgent || "");
+  if (!force && dataSig === sceneSig) return;
+  sceneSig = dataSig;
+  let s = roomSVG(L);
+  let idleIdx = 0;
+  board.agents.slice(0, 5).forEach((a, i) => {
+    const desk = L.desks[i]; if (!desk) return;
+    const g = `<g data-agent="${a.id}" tabindex="0" role="button" aria-label="Profil ${esc(a.name)}">`;
+    if (a.status === "offline") s += g + deskSVG(desk, a, i) + "</g>";
+    else if (a.status === "idle"){
+      if (idleIdx < 2) s += g + sofaCharSVG(a, i, L, idleIdx) + "</g>";
+      else s += g + standingSVG(a, i, L.idleStand.x, L.idleStand.y, "idle") + "</g>";
+      idleIdx++;
+    }
+    else if (a.status === "penuh" || a.status === "done"){
+      const dcx = desk.x + desk.w / 2; let cx = dcx + (dcx < L.vbW / 2 ? desk.w / 2 + 36 : -(desk.w / 2 + 36)); if (cx < 44 || cx > L.vbW - 44) cx = dcx; const base = desk.y + 64;
+      s += g + deskSVG(desk, a, i) + standingSVG(a, i, cx, base, a.status) + bubbleSVG(cx, base - 128, a.status === "penuh" ? "Lagi penuh" : "Baru aja selesai", a.status === "penuh" ? "bad" : "good") + "</g>";
+    }
+    else {
+      s += g + seatedSVG(a, i, desk) + bubbleSVG(desk.x + Math.round(desk.w * 0.38), desk.y - 112, a.status === "waiting" ? "Nunggu kamu" : (a.task || "Lagi kerja"), a.status === "waiting" ? "warn" : "normal") + "</g>";
+    }
+    if (selectedAgent === a.id && a.status !== "idle") s += `<rect class="selRing" x="${desk.x-8}" y="${desk.y-96}" width="${desk.w+16}" height="162" rx="10"/>`;
+  });
+  for (let k = board.agents.length; k < 5; k++){ const d = L.desks[k]; if (d) s += emptyDeskSVG(d); }
+  $("scene").setAttribute("viewBox", "0 0 " + L.vbW + " " + L.vbH);
+  $("scene").innerHTML = s;
+  updateClockHands();
+}
+let resizeT = null;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => renderScene(true), 200); });
+function selectAgent(id){
+  selectedAgent = id;
+  const a = board.agents.find(x => x.id === id); if (!a) return;
+  const i = board.agents.indexOf(a);
+  $("chipAv").textContent = a.name[0];
+  $("chipAv").style.background = AVATAR[i % AVATAR.length];
+  $("chipName").textContent = a.name;
+  const chip = $("chipStatus");
+  chip.textContent = a.status; chip.className = "chip " + a.status;
+  $("chipTask").textContent = a.task || a.role || "";
+  $("agentChip").hidden = false;
+  renderScene(true);
+}
+$("scene").addEventListener("click", e => { const g = e.target.closest("[data-agent]"); if (g) selectAgent(g.dataset.agent); });
+$("scene").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.agent){ e.preventDefault(); selectAgent(e.target.dataset.agent); } });
+$("chipClose").addEventListener("click", () => { $("agentChip").hidden = true; selectedAgent = null; renderScene(true); });
+$("chipChat").addEventListener("click", () => { const a = board.agents.find(x => x.id === selectedAgent); setView("chat"); if (a){ $("chatInput").value = "@" + a.name + " "; $("chatInput").focus(); } });
+$("chipTugas").addEventListener("click", () => setView("tugas"));
+
+/* ---------- muat data ---------- */
+async function loadBoard(){
+  try{
+    board = await api("/api/board");
+    $("topSub").textContent = `${board.agents.length} agent terhubung · ${board.tasks.filter(t => t.status !== "done").length} tugas aktif`;
+    drawTasks(); drawCrons(); drawEvents(); drawAgents(); drawBadges(); renderScene(false);
+  }catch(e){
+    $("topSub").textContent = "Tidak tersambung ke papan, mencoba lagi...";
+  }
+}
+loadBoard(); loadChat();
+setInterval(loadBoard, 5000);
+setInterval(loadChat, 4000);
+</script>
+</body>
+</html>

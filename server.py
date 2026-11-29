@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json, os, re, sys, glob, random, shutil, tempfile, threading, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
+import board
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 HQ = os.path.dirname(os.path.realpath(__file__))
@@ -375,7 +376,52 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def body_json(self):
+        try:
+            return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        except Exception:
+            return {}
+
+    def agent_id(self):
+        return board.agent_for_token(STATE, self.headers.get("X-Agent-Token") or "")
+
+    def gate(self):
+        pw = os.environ.get("HQ_PASS")
+        if not pw:
+            return True
+        if self.agent_id():
+            return True
+        import base64
+        auth = self.headers.get("Authorization", "")
+        try:
+            got = base64.b64decode(auth.split(" ", 1)[1]).decode().split(":", 1)[1]
+        except Exception:
+            got = ""
+        if got == pw:
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Muse HQ"')
+        self.end_headers()
+        return False
+
     def do_GET(self):
+        if not self.gate():
+            return
+        if self.path.startswith("/api/board"):
+            return self.send_json({"agents": board.agents(HQ, STATE), "tasks": board.list_tasks(STATE),
+                                   "crons": board.list_crons(STATE), "events": board.list_events(STATE)[-60:]})
+        if self.path.startswith("/api/tasks"):
+            return self.send_json({"tasks": board.list_tasks(STATE)})
+        if self.path.startswith("/api/events"):
+            q = dict(re.findall(r"(after)=([\w:.+-]+)", self.path.split("?", 1)[1] if "?" in self.path else ""))
+            return self.send_json({"events": board.list_events(STATE, q.get("after", ""))})
+        if self.path.startswith("/api/crons"):
+            return self.send_json({"crons": board.list_crons(STATE)})
+        if self.path.startswith("/api/agent/inbox"):
+            aid = self.agent_id()
+            if not aid:
+                return self.send_json({"error": "token agent tidak dikenal"}, 401)
+            return self.send_json(board.inbox(STATE, aid))
         if self.path.startswith("/api/state"):
             return self.send_json(state())
         if self.path.startswith("/api/chat/log"):
@@ -386,7 +432,98 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(chat(q.get("a", ""), q.get("b", ""), place=urllib.parse.unquote(q.get("place", ""))[:40]))
         return super().do_GET()
 
+    def board_post(self, p):
+        b = self.body_json()
+        aid = self.agent_id()
+        parts = [x for x in p.split("/") if x]
+        if p == "/api/agents":
+            name = str(b.get("name", "")).strip()
+            if not name:
+                return self.send_json({"error": "nama agent wajib diisi"}, 400)
+            return self.send_json(board.create_agent(HQ, STATE, name, str(b.get("role", "")).strip()), 201)
+        if p == "/api/chat/send":
+            text = str(b.get("text", "")).strip()
+            if not text:
+                return self.send_json({"error": "pesan kosong"}, 400)
+            if aid:
+                a = board.agent_by_id(HQ, aid)
+                who, who_name = aid, (a or {}).get("name", aid)
+            else:
+                who, who_name = "ceo", (team_file()["ceo"] or {}).get("name", "CEO")
+            kind = "report_request" if b.get("kind") == "report_request" else "chat"
+            to = str(b.get("to") or "all")
+            to_name = "Semua"
+            if to != "all":
+                ta = board.agent_by_id(HQ, to)
+                to_name = (ta or {}).get("name", to)
+            return self.send_json(board.post_chat(STATE, who, who_name, text[:4000], to, to_name, kind))
+        if p.startswith("/api/agent/"):
+            if not aid:
+                return self.send_json({"error": "token agent tidak dikenal"}, 401)
+            a = board.agent_by_id(HQ, aid)
+            name = (a or {}).get("name", aid)
+            if p == "/api/agent/status":
+                st = str(b.get("status", "idle"))
+                if st not in ("idle", "working", "waiting", "done", "penuh", "offline"):
+                    return self.send_json({"error": "status tidak dikenal"}, 400)
+                return self.send_json(board.set_status(STATE, aid, st, str(b.get("task", ""))[:300]))
+            if p == "/api/agent/report":
+                text = str(b.get("text", "")).strip()
+                if not text:
+                    return self.send_json({"error": "laporan kosong"}, 400)
+                return self.send_json(board.post_report(STATE, aid, name, text[:4000]))
+            return self.send_json({"error": "not found"}, 404)
+        if p == "/api/tasks":
+            title = str(b.get("title", "")).strip()
+            if not title:
+                return self.send_json({"error": "judul tugas wajib diisi"}, 400)
+            to = b.get("to") or None
+            if to and not board.agent_by_id(HQ, str(to)):
+                return self.send_json({"error": "agent tujuan tidak dikenal"}, 400)
+            return self.send_json(board.create_task(STATE, aid or "ceo", title[:200], str(b.get("detail", ""))[:2000], str(to) if to else None), 201)
+        if p.startswith("/api/tasks/") and len(parts) == 4:
+            tid, act = parts[2], parts[3]
+            actor = aid or str(b.get("as") or "ceo")
+            if act == "claim":
+                who = aid or str(b.get("as", ""))
+                if not board.agent_by_id(HQ, who):
+                    return self.send_json({"error": "klaim harus atas nama agent yang terdaftar"}, 400)
+                t, err = board.claim_task(STATE, tid, who)
+                if err:
+                    return self.send_json({"error": err}, 400)
+                return self.send_json(t)
+            if act == "handoff":
+                to = str(b.get("to", ""))
+                if not board.agent_by_id(HQ, to):
+                    return self.send_json({"error": "agent tujuan tidak dikenal"}, 400)
+                t, err = board.handoff_task(STATE, tid, actor, to, str(b.get("note", ""))[:500])
+                if err:
+                    return self.send_json({"error": err}, 400)
+                return self.send_json(t)
+            if act == "done":
+                t, err = board.done_task(STATE, tid, actor, str(b.get("result", ""))[:2000])
+                if err:
+                    return self.send_json({"error": err}, 400)
+                return self.send_json(t)
+            return self.send_json({"error": "not found"}, 404)
+        if p == "/api/crons":
+            name = str(b.get("name", "")).strip()
+            if not name:
+                return self.send_json({"error": "nama cron wajib diisi"}, 400)
+            return self.send_json(board.add_cron(STATE, name, str(b.get("schedule", "")), str(b.get("owner", "muwan")), str(b.get("note", ""))), 201)
+        if p.startswith("/api/crons/") and len(parts) == 4 and parts[3] == "toggle":
+            c = board.toggle_cron(STATE, parts[2], b.get("enabled"))
+            if not c:
+                return self.send_json({"error": "cron tidak ditemukan"}, 404)
+            return self.send_json(c)
+        return self.send_json({"error": "not found"}, 404)
+
     def do_POST(self):
+        if not self.gate():
+            return
+        p = self.path.split("?", 1)[0]
+        if p.startswith(("/api/agent/", "/api/chat/send", "/api/tasks", "/api/agents", "/api/crons")):
+            return self.board_post(p)
         parts = self.path.strip("/").split("/")
         if len(parts) != 3 or parts[:2] != ["api", "cards"] or not parts[2].isalnum():
             return self.send_json({"error": "not found"}, 404)
