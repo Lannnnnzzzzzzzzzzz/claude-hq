@@ -29,10 +29,12 @@ else
   HQ_PASS="$PASS" nohup python3 server.py --port 4747 --host 0.0.0.0 > ~/claude-hq.log 2>&1 &
   echo "Mode nohup, HQ_PASS baru: $PASS"
 fi
-if command -v firewall-cmd >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-  sudo firewall-cmd --add-port=4747/tcp --permanent >/dev/null 2>&1 || true
-  sudo firewall-cmd --reload >/dev/null 2>&1 || true
+if command -v firewall-cmd >/dev/null 2>&1; then
+  echo "Membuka port 4747 di firewall (mungkin minta password sudo)..."
+  sudo firewall-cmd --add-port=4747/tcp --permanent || true
+  sudo firewall-cmd --reload || true
 fi
+ss -tlnp 2>/dev/null | grep 4747 || true
 sleep 2
 curl -s -o /dev/null -w "Cek lokal: HTTP %{http_code} (401 = kunci aktif, sehat)\n" localhost:4747/app.html
 echo "Board sekarang di http://209.94.56.188:4747/app.html"
